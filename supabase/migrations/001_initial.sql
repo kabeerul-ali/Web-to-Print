@@ -1,0 +1,14 @@
+create table public.profiles(id uuid primary key references auth.users on delete cascade, display_name text, role text not null default 'customer' check(role in ('customer','admin')));
+alter table public.profiles enable row level security;
+create policy own_profile on public.profiles for select to authenticated using(auth.uid()=id);
+create function public.create_profile() returns trigger language plpgsql security definer set search_path='' as $$ begin insert into public.profiles(id) values(new.id); return new; end; $$;
+create trigger on_signup after insert on auth.users for each row execute function public.create_profile();
+create table public.designs(id uuid primary key default gen_random_uuid(), owner_id uuid not null default auth.uid() references auth.users, title text not null, artwork jsonb not null, created_at timestamptz default now());
+alter table public.designs enable row level security;
+create policy own_designs on public.designs for all to authenticated using(owner_id=auth.uid()) with check(owner_id=auth.uid());
+create table public.orders(id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users, configuration jsonb not null, total_minor integer not null check(total_minor>=0), currency text not null, status text not null default 'order' check(status in ('quote','order','artwork','proof','production','completed')), created_at timestamptz default now());
+alter table public.orders enable row level security;
+create policy own_orders on public.orders for select to authenticated using(owner_id=auth.uid());
+create table public.proofs(id uuid primary key default gen_random_uuid(), order_id uuid not null references public.orders, version integer not null check(version>0), artwork jsonb not null, approved_at timestamptz, approved_by uuid references auth.users, unique(order_id,version));
+alter table public.proofs enable row level security;
+create policy own_proofs on public.proofs for select to authenticated using(exists(select 1 from public.orders o where o.id=order_id and o.owner_id=auth.uid()));
