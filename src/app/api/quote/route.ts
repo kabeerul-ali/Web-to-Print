@@ -1,0 +1,2 @@
+import {quote} from '../../../lib/pricing';
+export async function POST(request:Request){try{const b=await request.json();return Response.json(quote(b.product,b.width,b.height,b.quantity,b.material));}catch{return Response.json({error:'Invalid configuration'},{status:400});}}
